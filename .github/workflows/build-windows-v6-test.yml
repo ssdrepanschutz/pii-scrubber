@@ -64,11 +64,28 @@ jobs:
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Launch source GUI
+        shell: pwsh
+        run: |
+          python app_v6.py --smoke-test source-gui-ok.txt
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path source-gui-ok.txt)) { throw 'Source GUI did not launch.' }
+          Get-Content source-gui-ok.txt
+
       - name: Build V6 Test desktop application
         shell: pwsh
         run: |
           pyinstaller --noconfirm --clean --windowed --onedir --contents-directory . --name PII-Scrubber-v6-test --collect-all fitz --add-data "bundled-ocr;Tesseract-OCR" app_v6.py
           if (!(Test-Path 'dist\PII-Scrubber-v6-test\PII-Scrubber-v6-test.exe')) { throw 'V6 Test executable missing.' }
+
+      - name: Launch packaged Windows GUI
+        shell: pwsh
+        run: |
+          $marker = Join-Path (Get-Location) 'packaged-gui-ok.txt'
+          $exe = (Resolve-Path 'dist/PII-Scrubber-v6-test/PII-Scrubber-v6-test.exe').Path
+          $process = Start-Process -FilePath $exe -ArgumentList @('--smoke-test', ('"' + $marker + '"')) -PassThru
+          if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Packaged GUI launch timed out.' }
+          if ($process.ExitCode -ne 0 -or !(Test-Path $marker)) { throw 'Packaged GUI did not launch.' }
+          Get-Content $marker
 
       - name: Verify packaged OCR data
         shell: pwsh
@@ -85,12 +102,12 @@ jobs:
         shell: pwsh
         run: |
           & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' 'installer\PII-Scrubber-v6-test.iss'
-          if (!(Test-Path 'installer-output-v6-test\PII-Scrubber-v6-test-Setup.exe')) { throw 'V6 Test installer was not created.' }
+          if (!(Test-Path 'installer-output-v6-test\PII-Scrubber-v6.0.1-Setup.exe')) { throw 'V6 Test installer was not created.' }
 
       - name: Upload V6 Test installer
         uses: actions/upload-artifact@v4
         with:
-          name: PII-Scrubber-V6-Test-Windows-Installer
-          path: installer-output-v6-test/PII-Scrubber-v6-test-Setup.exe
+          name: PII-Scrubber-V6.0.1-Windows-Installer
+          path: installer-output-v6-test/PII-Scrubber-v6.0.1-Setup.exe
           if-no-files-found: error
           retention-days: 90
