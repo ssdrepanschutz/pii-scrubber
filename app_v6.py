@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -15,15 +16,17 @@ import app_v402
 import app
 from pdf_compression import compress_pdf
 
-APP_VERSION = "6.0.0-test"
+APP_VERSION = "6.0.1"
 app.APP_VERSION = app_v402.APP_VERSION = APP_VERSION
 
 
 class PIIScrubberV6(app.PIIScrubberApp):
     def _build(self):
         super()._build()
+        # Capture the already-packed status frame before constructing the new frame.
+        status_frame = self.pack_slaves()[-1]
         frame = ttk.LabelFrame(self, text="Local PDF compression", padding=8)
-        frame.pack(fill="x", padx=10, pady=(0, 8), before=self.winfo_children()[-1])
+        frame.pack(fill="x", padx=10, pady=(0, 8), before=status_frame)
         self.compress_profile = tk.StringVar(value="lossless")
         self.reviewed_pages = tk.StringVar()
         ttk.Radiobutton(frame, text="Lossless (all pages)", value="lossless", variable=self.compress_profile).grid(row=0, column=0, sticky="w")
@@ -212,5 +215,25 @@ class PIIScrubberV6(app.PIIScrubberApp):
                 "Page/text fidelity checks passed. Review resampled pages visually.")
 
 
+def _launch_smoke_test(marker):
+    """Exercise the real Tk window initialization, even when frozen for Windows."""
+    root = PIIScrubberV6()
+    try:
+        root.update_idletasks()
+        root.update()
+        panels = [w for w in root.pack_slaves()
+                  if isinstance(w, ttk.LabelFrame) and w.cget("text") == "Local PDF compression"]
+        if len(panels) != 1 or not panels[0].winfo_ismapped():
+            raise RuntimeError("Compression panel did not render in the window")
+        if root._settings() != ("lossless", ""):
+            raise RuntimeError("Default compression settings are incorrect")
+        Path(marker).write_text(APP_VERSION + " GUI launch passed", encoding="utf-8")
+    finally:
+        root.destroy()
+
+
 if __name__ == "__main__":
-    PIIScrubberV6().mainloop()
+    if len(sys.argv) == 3 and sys.argv[1] == "--smoke-test":
+        _launch_smoke_test(sys.argv[2])
+    else:
+        PIIScrubberV6().mainloop()
