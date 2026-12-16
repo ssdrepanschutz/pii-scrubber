@@ -1,5 +1,5 @@
 #define MyAppName "PII Scrubber V6 Test"
-#define MyAppVersion "6.0.0"
+#define MyAppVersion "6.0.1"
 #define MyAppExeName "PII-Scrubber-v6-test.exe"
 
 [Setup]
@@ -13,7 +13,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 OutputDir=..\installer-output-v6-test
-OutputBaseFilename=PII-Scrubber-v6-test-Setup
+OutputBaseFilename=PII-Scrubber-v6.0.1-Setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
